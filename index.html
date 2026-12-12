@@ -1,88 +1,55 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cron Explainer</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cron Expression Explainer</title>
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
 <header>
-  <h1>Cron Explainer</h1>
-  <p class="sub">Paste a cron expression to see it in plain English, the next 10 runs in your local timezone, and a heatmap of when it fires.</p>
+  <h1>Cron Expression Explainer</h1>
+  <p class="sub">Paste a 5-field cron expression. Everything runs in your browser &mdash; nothing is sent anywhere.</p>
 </header>
 
 <main>
+  <section class="input-row">
+    <label for="expr">Cron expression</label>
+    <input id="expr" type="text" spellcheck="false" autocomplete="off" value="0 9 * * 1-5" placeholder="minute hour day-of-month month day-of-week">
+    <button id="explain" type="button">Explain</button>
+  </section>
+
+  <section id="error" class="error" hidden></section>
+
   <section class="card">
-    <h2>Explain a cron expression</h2>
-    <div class="row">
-      <input id="cron-input" type="text" value="*/15 9-17 * * 1-5" spellcheck="false" aria-label="Cron expression">
-      <button id="explain-btn" type="button">Explain</button>
-    </div>
-    <p class="hint">Format: minute hour day-of-month month day-of-week. Supports <code>*</code>, <code>?</code>, lists, ranges, steps, and names (JAN, MON).</p>
-    <div id="error-box" class="error" hidden></div>
-    <div id="warnings" class="warnings" hidden></div>
-    <p id="sentence" class="sentence"></p>
+    <h2>Plain English</h2>
+    <p id="sentence" class="sentence">&nbsp;</p>
   </section>
 
   <section class="card">
-    <h2>Next 10 runs <span class="tz" id="tz-label"></span></h2>
-    <table id="runs-table">
-      <thead><tr><th>#</th><th>Local time</th><th>UTC</th></tr></thead>
-      <tbody id="runs-body"></tbody>
+    <h2>Warnings</h2>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Field breakdown</h2>
+    <table class="fields">
+      <thead><tr><th>Field</th><th>Raw</th><th>Decoded</th></tr></thead>
+      <tbody id="fields"></tbody>
     </table>
-    <p id="runs-empty" class="hint" hidden>No upcoming runs found within the search horizon.</p>
   </section>
 
   <section class="card">
-    <h2>Heatmap <span class="hint">(next 28 days, darker = more fires that day)</span></h2>
-    <div id="heatmap" class="heatmap"></div>
-    <div class="legend"><span>fewer</span><span class="swatch s0"></span><span class="swatch s1"></span><span class="swatch s2"></span><span class="swatch s3"></span><span class="swatch s4"></span><span>more</span></div>
-  </section>
-
-  <section class="card">
-    <h2>Reverse mode: describe a schedule</h2>
-    <div class="grid">
-      <label>Every
-        <select id="rev-every">
-          <option value="minute">minute</option>
-          <option value="hour">hour</option>
-          <option value="day">day</option>
-          <option value="week">week</option>
-          <option value="month">month</option>
-        </select>
-      </label>
-      <label>At minute
-        <select id="rev-minute"></select>
-      </label>
-      <label>At hour
-        <select id="rev-hour"></select>
-      </label>
-      <label>On weekday
-        <select id="rev-dow">
-          <option value="*">every day</option>
-          <option value="1">Monday</option>
-          <option value="2">Tuesday</option>
-          <option value="3">Wednesday</option>
-          <option value="4">Thursday</option>
-          <option value="5">Friday</option>
-          <option value="6">Saturday</option>
-          <option value="0">Sunday</option>
-        </select>
-      </label>
-      <label>On day of month
-        <select id="rev-dom"></select>
-      </label>
-    </div>
-    <div class="row">
-      <button id="reverse-btn" type="button">Build expression</button>
-      <output id="reverse-out" class="reverse-out"></output>
-    </div>
+    <h2>Next 20 fire times <span class="tz" id="tz"></span></h2>
+    <table class="times">
+      <thead><tr><th>#</th><th>Local time</th><th>UTC</th></tr></thead>
+      <tbody id="times"></tbody>
+    </table>
   </section>
 </main>
 
 <footer>
-  <p>Runs entirely in your browser. No data leaves this page.</p>
+  <p>Offline tool. No network calls. No data leaves this page.</p>
 </footer>
 
 <script src="assets/logic.js"></script>
