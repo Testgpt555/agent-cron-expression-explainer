@@ -1,152 +1,98 @@
+/* UI wiring. No arithmetic here — all math lives in logic.js. */
 (function () {
-  "use strict";
-
+  'use strict';
   var L = window.CronLogic;
-  var $ = function (id) { return document.getElementById(id); };
 
-  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  var exprEl = document.getElementById('expr');
+  var btn = document.getElementById('explain');
+  var errEl = document.getElementById('error');
+  var sentenceEl = document.getElementById('sentence');
+  var warningsEl = document.getElementById('warnings');
+  var fieldsEl = document.getElementById('fields');
+  var timesEl = document.getElementById('times');
+  var tzEl = document.getElementById('tz');
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
   function fmtLocal(d) {
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
-      " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    var days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return days[d.getDay()] + ' ' + months[d.getMonth()] + ' ' + pad(d.getDate()) + ' ' +
+      d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
   function fmtUTC(d) {
-    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) +
-      " " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + " UTC";
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+      ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + 'Z';
   }
 
-  function showError(msg) {
-    var box = $("error-box");
-    box.textContent = msg;
-    box.hidden = false;
-  }
+  function render() {
+    var expr = exprEl.value;
+    var parsed = L.parseExpression(expr);
 
-  function clearError() {
-    $("error-box").hidden = true;
-  }
+    // Reset
+    errEl.hidden = true;
+    errEl.textContent = '';
+    sentenceEl.textContent = '\u00a0';
+    warningsEl.innerHTML = '';
+    fieldsEl.innerHTML = '';
+    timesEl.innerHTML = '';
 
-  function renderWarnings(list) {
-    var box = $("warnings");
-    if (!list.length) { box.hidden = true; box.innerHTML = ""; return; }
-    var html = "<strong>Heads up</strong><ul>";
-    for (var i = 0; i < list.length; i++) html += "<li>" + escapeHtml(list[i]) + "</li>";
-    html += "</ul>";
-    box.innerHTML = html;
-    box.hidden = false;
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
-  function renderRuns(runs) {
-    var body = $("runs-body");
-    body.innerHTML = "";
-    if (!runs.length) { $("runs-empty").hidden = false; return; }
-    $("runs-empty").hidden = true;
-    for (var i = 0; i < runs.length; i++) {
-      var tr = document.createElement("tr");
-      var td1 = document.createElement("td"); td1.textContent = String(i + 1);
-      var td2 = document.createElement("td"); td2.textContent = fmtLocal(runs[i]);
-      var td3 = document.createElement("td"); td3.textContent = fmtUTC(runs[i]);
-      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
-      body.appendChild(tr);
-    }
-  }
-
-  function renderHeatmap(cells) {
-    var host = $("heatmap");
-    host.innerHTML = "";
-    var max = 0;
-    for (var i = 0; i < cells.length; i++) if (cells[i].count > max) max = cells[i].count;
-    for (var j = 0; j < cells.length; j++) {
-      var c = cells[j];
-      var level = 0;
-      if (max > 0 && c.count > 0) level = Math.min(4, Math.ceil((c.count / max) * 4));
-      var div = document.createElement("div");
-      div.className = "cell s" + level;
-      div.title = c.date.toDateString() + " — " + c.count + " run(s)";
-      div.textContent = c.date.getDate();
-      host.appendChild(div);
-    }
-  }
-
-  function explain() {
-    clearError();
-    var expr = $("cron-input").value;
-    var parsed;
-    try {
-      parsed = L.parseCron(expr);
-    } catch (e) {
-      $("sentence").textContent = "";
-      renderWarnings([]);
-      renderRuns([]);
-      renderHeatmap([]);
-      showError(e.message);
+    if (!parsed.ok) {
+      errEl.hidden = false;
+      errEl.textContent = 'Cannot parse: ' + parsed.errors.join(' ');
       return;
     }
-    $("sentence").textContent = L.describeCron(parsed);
-    renderWarnings(L.detectWarnings(parsed));
+
+    sentenceEl.textContent = L.describeExpression(parsed);
+
+    // Warnings
+    if (parsed.warnings.length === 0) {
+      var li = document.createElement('li');
+      li.className = 'none';
+      li.textContent = 'No common mistakes detected.';
+      warningsEl.appendChild(li);
+    } else {
+      parsed.warnings.forEach(function (w) {
+        var li = document.createElement('li');
+        li.className = w.level;
+        li.textContent = w.text;
+        warningsEl.appendChild(li);
+      });
+    }
+
+    // Field breakdown
+    L.FIELD_DEFS.forEach(function (def) {
+      var f = parsed.fields[def.key];
+      var tr = document.createElement('tr');
+      var td1 = document.createElement('td'); td1.textContent = def.label;
+      var td2 = document.createElement('td'); td2.className = 'mono'; td2.textContent = f.raw;
+      var td3 = document.createElement('td'); td3.textContent = L.describeField(def, f);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      fieldsEl.appendChild(tr);
+    });
+
+    // Next 20 fire times
     var now = new Date();
-    var runs = L.nextRuns(parsed, now, 10, 60 * 24 * 366);
-    renderRuns(runs);
-    renderHeatmap(L.heatmapCounts(parsed, now, 28));
-  }
-
-  function fillSelects() {
-    var minuteSel = $("rev-minute");
-    for (var m = 0; m < 60; m++) {
-      var o = document.createElement("option");
-      o.value = String(m); o.textContent = pad(m);
-      minuteSel.appendChild(o);
-    }
-    var hourSel = $("rev-hour");
-    for (var h = 0; h < 24; h++) {
-      var oh = document.createElement("option");
-      oh.value = String(h); oh.textContent = pad(h);
-      hourSel.appendChild(oh);
-    }
-    var domSel = $("rev-dom");
-    var any = document.createElement("option");
-    any.value = "*"; any.textContent = "any day";
-    domSel.appendChild(any);
-    for (var d = 1; d <= 31; d++) {
-      var od = document.createElement("option");
-      od.value = String(d); od.textContent = String(d);
-      domSel.appendChild(od);
+    var times = L.nextFireTimes(parsed, now, 20);
+    tzEl.textContent = '(' + (Intl.DateTimeFormat().resolvedOptions().timeZone || 'local') + ')';
+    if (times.length === 0) {
+      var tr0 = document.createElement('tr');
+      var td = document.createElement('td'); td.colSpan = 3; td.textContent = 'No fire times found in the next 5 years.';
+      tr0.appendChild(td); timesEl.appendChild(tr0);
+    } else {
+      times.forEach(function (d, i) {
+        var tr = document.createElement('tr');
+        var c1 = document.createElement('td'); c1.textContent = String(i + 1);
+        var c2 = document.createElement('td'); c2.className = 'mono'; c2.textContent = fmtLocal(d);
+        var c3 = document.createElement('td'); c3.className = 'mono'; c3.textContent = fmtUTC(d);
+        tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+        timesEl.appendChild(tr);
+      });
     }
   }
 
-  function reverse() {
-    var expr = L.buildExpression({
-      every: $("rev-every").value,
-      minute: parseInt($("rev-minute").value, 10),
-      hour: parseInt($("rev-hour").value, 10),
-      dow: $("rev-dow").value,
-      dom: $("rev-dom").value
-    });
-    $("reverse-out").textContent = expr;
-    $("cron-input").value = expr;
-    explain();
-  }
-
-  function init() {
-    fillSelects();
-    $("tz-label").textContent = "(" + (Intl.DateTimeFormat().resolvedOptions().timeZone || "local") + ")";
-    $("explain-btn").addEventListener("click", explain);
-    $("reverse-btn").addEventListener("click", reverse);
-    $("cron-input").addEventListener("keydown", function (e) {
-      if (e.key === "Enter") explain();
-    });
-    explain();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  btn.addEventListener('click', render);
+  exprEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') render(); });
+  render();
 })();
